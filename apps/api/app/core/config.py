@@ -48,6 +48,17 @@ class Settings(BaseSettings):
     s3_secret_key: str = "please-change-this-in-dev"
     s3_sign_expire_seconds: int = 300
 
+    # ---- 邮件通知（可选）----
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+
+    # ---- AI 大模型（统一 DeepSeek，OpenAI 兼容协议）----
+    llm_api_key: str = ""
+    llm_base_url: str = "https://api.deepseek.com"
+    llm_model: str = "deepseek-chat"
+
     # ---- 业务时限（配置项，禁止写死）----
     order_accept_timeout_hours: int = 48
     appeal_decide_timeout_hours: int = 72

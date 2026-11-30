@@ -7,7 +7,9 @@ from app.core.database import get_db
 from app.core.deps import require_verified
 from app.core.response import paginated, success
 from app.models.user import User
+from app.schemas.ai import AIDraftOut, AIDraftRequest
 from app.schemas.task import ApplyRequest, TaskCreateRequest, TaskDetailOut, TaskListQuery, TaskOut
+from app.services.ai_service import AIService
 from app.services.order_service import OrderService
 from app.services.task_service import TaskService
 
@@ -23,6 +25,12 @@ def create_task(
 ) -> dict:
     task = TaskService(db).create(user, data, idempotency_key)
     return success(data=TaskOut.model_validate(task).model_dump())
+
+
+@router.post("/ai-draft", summary="AI 生成任务草稿")
+def ai_draft(data: AIDraftRequest, user: User = Depends(require_verified)) -> dict:
+    draft = AIService().generate_draft(data.text)
+    return success(data=AIDraftOut(**draft).model_dump())
 
 
 @router.get("", summary="任务大厅列表")
@@ -56,3 +64,13 @@ def apply_task(
 ) -> dict:
     order = OrderService(db).apply(user, task_id, data.note)
     return success(data={"order_id": order.id, "task_id": task_id, "status": order.status})
+
+
+@router.post("/{task_id}/cancel", summary="取消任务")
+def cancel_task(
+    task_id: int,
+    user: User = Depends(require_verified),
+    db: Session = Depends(get_db),
+) -> dict:
+    task = OrderService(db).cancel_task(user, task_id)
+    return success(data=TaskOut.model_validate(task).model_dump())

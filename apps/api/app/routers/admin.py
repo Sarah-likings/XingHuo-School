@@ -1,16 +1,21 @@
-"""后台管理路由：学生证认证审核。"""
+"""后台管理路由：认证审核、申诉裁决、生活帖审核、举报处理。"""
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import require_admin
-from app.core.response import success
+from app.core.response import paginated, success
 from app.models.user import User
 from app.schemas.order import ArbitrateRequest, OrderOut
+from app.schemas.post import PostAuditRequest, PostOut
+from app.schemas.report import ReportHandleRequest, ReportOut
 from app.schemas.verify import VerifyOut, VerifyReviewRequest
 from app.services.order_service import OrderService
+from app.services.post_service import PostService
+from app.services.report_service import ReportService
 from app.services.verify_service import VerifyService
+from app.services.wallet_service import WalletService
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -44,3 +49,47 @@ def check_overdue(
 ) -> dict:
     count = OrderService(db).check_overdue()
     return success(data={"processed": count})
+
+
+@router.post("/orders/reconcile", summary="资金对账（手动触发）")
+def reconcile(
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    result = WalletService(db).reconcile()
+    return success(data=result)
+
+
+@router.post("/posts/{post_id}/audit", summary="审核生活帖")
+def audit_post(
+    post_id: int,
+    data: PostAuditRequest,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    post = PostService(db).audit(admin, post_id, data.approve, data.reject_reason)
+    return success(data=PostOut.model_validate(post).model_dump())
+
+
+@router.get("/reports", summary="举报列表")
+def list_reports(
+    page: int = 1,
+    page_size: int = 20,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    items, total = ReportService(db).page(page, page_size)
+    return paginated(
+        [ReportOut.model_validate(r).model_dump() for r in items], page, page_size, total
+    )
+
+
+@router.post("/reports/{report_id}/handle", summary="处理举报")
+def handle_report(
+    report_id: int,
+    data: ReportHandleRequest,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    report = ReportService(db).handle(admin, report_id, data.approve, data.decision)
+    return success(data=ReportOut.model_validate(report).model_dump())

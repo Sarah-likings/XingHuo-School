@@ -5,8 +5,9 @@ from typing import Annotated
 from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.database import get_db
-from app.core.exceptions import ForbiddenError, NotVerifiedError, UnauthorizedError
+from app.core.exceptions import ConflictError, ForbiddenError, NotVerifiedError, UnauthorizedError
 from app.core.security import decode_token
 from app.models.user import User
 
@@ -30,6 +31,8 @@ def get_current_user(request: Request, db: Annotated[Session, Depends(get_db)]) 
 
 def require_verified(user: Annotated[User, Depends(get_current_user)]) -> User:
     """要求已实名认证（发布/接单等写操作）。"""
+    if settings.readonly_mode:
+        raise ConflictError("系统对账异常，当前处于只读模式")
     if not user.verified:
         raise NotVerifiedError()
     return user

@@ -45,7 +45,10 @@ extend-exclude = "alembic/versions"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "-q"
+addopts = "-q -m 'not concurrency'"
+markers = [
+    "concurrency: 需要 PostgreSQL 环境的并发测试（默认不跑，用 pytest -m concurrency 显式执行）",
+]
 filterwarnings = [
     "ignore::DeprecationWarning",
     "ignore:Using `httpx` with `starlette.testclient`",

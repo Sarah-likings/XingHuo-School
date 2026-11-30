@@ -331,3 +331,39 @@ def test_check_overdue(client: TestClient, db_session: Session) -> None:
     taker_wallet = _get_wallet(db_session, taker.id)
     assert taker_wallet is not None
     assert taker_wallet.available == Decimal("20.00")
+
+
+def test_cancel_task(client: TestClient, db_session: Session) -> None:
+    employer = _create_user(db_session, "13800138000")
+    taker = _create_user(db_session, "13900139000")
+    task = _create_task(db_session, employer.id)
+    apply = _create_apply(db_session, task.id, employer.id, taker.id)
+
+    employer_cookies = _login(client, "13800138000")
+    resp = client.post(f"/api/tasks/{task.id}/cancel", cookies=employer_cookies)
+    assert resp.status_code == 200
+    assert resp.json()["data"]["status"] == "CANCELLED"
+
+    # 申请行置 CANCELLED
+    db_session.refresh(apply)
+    assert apply.status == "CANCELLED"
+
+
+def test_reopen(client: TestClient, db_session: Session) -> None:
+    employer = _create_user(db_session, "13800138000", balance="100.00")
+    taker = _create_user(db_session, "13900139000", balance="0.00")
+    task = _create_task(db_session, employer.id)
+    apply = _create_apply(db_session, task.id, employer.id, taker.id)
+
+    employer_cookies = _login(client, "13800138000")
+    client.post(f"/api/orders/{apply.id}/assign", cookies=employer_cookies)
+
+    # 违约回退：ASSIGNED → OPEN，解冻退款
+    resp = client.post(f"/api/orders/{apply.id}/reopen", cookies=employer_cookies)
+    assert resp.status_code == 200
+    assert resp.json()["data"]["status"] == "OPEN"
+
+    employer_wallet = _get_wallet(db_session, employer.id)
+    assert employer_wallet is not None
+    assert employer_wallet.available == Decimal("100.00")
+    assert employer_wallet.frozen == Decimal("0.00")

@@ -45,6 +45,16 @@ def accept_order(
     return success(data=OrderOut.model_validate(order).model_dump())
 
 
+@router.post("/{order_id}/reopen", summary="违约回退（重新开放）")
+def reopen_order(
+    order_id: int,
+    user: User = Depends(require_verified),
+    db: Session = Depends(get_db),
+) -> dict:
+    order = OrderService(db).reopen(user, order_id)
+    return success(data=OrderOut.model_validate(order).model_dump())
+
+
 @router.post("/{order_id}/appeal", summary="发起申诉")
 def appeal_order(
     order_id: int,

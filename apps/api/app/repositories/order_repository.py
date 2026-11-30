@@ -84,3 +84,13 @@ class OrderRepository(BaseRepository[Order]):
                 )
             )
         )
+
+    def find_open_applies(self, task_id: int) -> list[Order]:
+        """查某任务的所有 OPEN 申请行。"""
+        return list(
+            self.db.scalars(
+                select(Order).where(
+                    Order.task_id == task_id, Order.status == OrderStatus.OPEN.value
+                )
+            )
+        )

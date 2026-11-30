@@ -60,6 +60,11 @@ class Settings(BaseSettings):
     feature_maintenance: bool = False
     readonly_mode: bool = False
 
+    # ---- 大模型（统一 DeepSeek，OpenAI 兼容协议）----
+    llm_api_key: str = ""  # 空 = 不启用大模型，走规则引擎
+    llm_base_url: str = "https://api.deepseek.com"
+    llm_model: str = "deepseek-chat"
+
     # ---- 限流与备份 ----
     rate_limit_per_minute: int = 60
     backup_keep_days: int = 7

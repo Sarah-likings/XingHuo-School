@@ -15,6 +15,7 @@ from app.core.exceptions import (
     TooManyRequestsError,
 )
 from app.core.idempotency import try_acquire
+from app.core.notify import notify
 from app.core.state_machine import can_transition
 from app.models.order import Order
 from app.models.user import User
@@ -54,7 +55,7 @@ class OrderService:
         task.apply_count += 1
         self.db.add(order)
         self.db.flush()
-        # 通知雇主 TODO（后续接消息模块 C4）
+        notify(task.publisher_id, "NEW_APPLY", {"task_id": task_id, "order_id": order.id})
         return order
 
     def assign(self, user: User, order_id: int, idem_key: str | None = None) -> Order:
@@ -95,7 +96,7 @@ class OrderService:
         self.order_repo.cancel_others(order.task_id, order.taker_id)
         order.status = OrderStatus.ASSIGNED.value
         order.reward = reward
-        # 通知 TODO（后续接消息模块 C4）
+        notify(order.taker_id, "ASSIGNED", {"order_id": order_id})
         return order
 
     def deliver(self, user: User, order_id: int) -> Order:
@@ -114,6 +115,7 @@ class OrderService:
         if order.employer_id != user.id:
             raise ForbiddenError("仅雇主可验收")
         self.transition(order, OrderStatus.COMPLETED.value, user.id, completed_at=datetime.now(UTC))
+        notify(order.taker_id, "COMPLETED", {"order_id": order_id})
         return order
 
     def transition(
@@ -141,6 +143,9 @@ class OrderService:
             self.wallet_service.settle(order)
         elif to == OrderStatus.REFUNDED.value:
             self.wallet_service.refund(order, remark)
+        elif frm == OrderStatus.ASSIGNED.value and to == OrderStatus.OPEN.value:
+            # 违约回退：ASSIGNED→OPEN 是唯一改变资金归属的非终态迁移，需同事务解冻退款
+            self.wallet_service.refund(order, remark or "违约回退，解冻退款")
 
         order.status = to
 
@@ -179,6 +184,31 @@ class OrderService:
             except ConflictError:
                 continue  # 已被人工验收，跳过（幂等）
         return count
+
+    def reopen(self, user: User, order_id: int) -> Order:
+        """违约回退（雇主）：ASSIGNED → OPEN，解冻退款。"""
+        order = self._get_order(order_id)
+        if order.employer_id != user.id:
+            raise ForbiddenError("仅雇主可操作")
+        if order.status != OrderStatus.ASSIGNED.value:
+            raise ConflictError("仅已选定订单可回退")
+        self.transition(order, OrderStatus.OPEN.value, user.id, "违约回退，重新开放")
+        return order
+
+    def cancel_task(self, user: User, task_id: int):
+        """取消任务（雇主）：任务 + 申请行置 CANCELLED。"""
+        task = self.task_repo.get(task_id)
+        if task is None or task.deleted_at is not None:
+            raise NotFoundError("任务不存在")
+        if task.publisher_id != user.id:
+            raise ForbiddenError("仅雇主可取消任务")
+        if task.status != TaskStatus.OPEN.value:
+            raise ConflictError("任务已不可取消")
+        task.status = TaskStatus.CANCELLED.value
+        for order in self.order_repo.find_open_applies(task_id):
+            self.transition(order, OrderStatus.CANCELLED.value, user.id, "任务取消")
+            notify(order.taker_id, "TASK_CANCELLED", {"task_id": task_id})
+        return task
 
     def _get_order(self, order_id: int) -> Order:
         order = self.order_repo.get(order_id)

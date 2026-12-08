@@ -7,6 +7,7 @@ from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.core.response import success
 from app.models.user import User
+from app.models.student_verify import StudentVerify
 from app.schemas.verify import VerifyOut
 from app.services.verify_service import VerifyService
 
@@ -36,3 +37,12 @@ def upload(
         content_type=file.content_type or "",
     )
     return success(data=VerifyOut.model_validate(record).model_dump())
+
+
+@router.get("/me", summary="我的实名认证状态（无记录返回 null）")
+def my_verify(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    record = db.query(StudentVerify).filter(StudentVerify.user_id == user.id).first()
+    return success(data=VerifyOut.model_validate(record).model_dump() if record else None)

@@ -35,3 +35,7 @@ class SessionOut(BaseModel):
     last_msg_at: datetime | None
     unread_employer: int
     unread_taker: int
+    # 展示用（由路由层 join 填充，非表字段）
+    task_title: str | None = None
+    employer_nickname: str | None = None
+    taker_nickname: str | None = None

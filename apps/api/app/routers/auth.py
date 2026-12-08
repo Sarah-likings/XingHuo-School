@@ -5,9 +5,11 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.deps import get_current_user
 from app.core.response import success
 from app.core.security import create_access_token
 from app.schemas.auth import LoginRequest, RegisterRequest, UserOut
+from app.models.user import User
 from app.services.auth_service import AuthService
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -31,4 +33,9 @@ def login(data: LoginRequest, response: Response, db: Session = Depends(get_db))
         samesite="lax",
         max_age=settings.jwt_expire_minutes * 60,
     )
+    return success(data=UserOut.model_validate(user).model_dump())
+
+
+@router.get("/me", summary="当前登录用户（前端首屏恢复会话用）")
+def me(user: User = Depends(get_current_user)) -> dict:
     return success(data=UserOut.model_validate(user).model_dump())

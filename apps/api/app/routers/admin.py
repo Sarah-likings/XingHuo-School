@@ -1,11 +1,12 @@
 """后台管理路由：认证审核、申诉裁决、生活帖审核、举报处理。"""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import require_admin
 from app.core.response import paginated, success
+from app.models.student_verify import StudentVerify
 from app.models.user import User
 from app.schemas.order import ArbitrateRequest, OrderOut
 from app.schemas.post import PostAuditRequest, PostOut
@@ -93,3 +94,24 @@ def handle_report(
 ) -> dict:
     report = ReportService(db).handle(admin, report_id, data.approve, data.decision)
     return success(data=ReportOut.model_validate(report).model_dump())
+
+
+@router.get("/verify", summary="认证申请列表（管理端审核台）")
+def list_verifies(
+    status: str = Query(default="PENDING"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    base = db.query(StudentVerify).filter(StudentVerify.deleted_at.is_(None))
+    if status != "ALL":
+        base = base.filter(StudentVerify.status == status)
+    total = base.count()
+    rows = (
+        base.order_by(StudentVerify.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+        .all()
+    )
+    return paginated([VerifyOut.model_validate(r).model_dump() for r in rows], page, page_size, total)

@@ -6,8 +6,11 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.deps import require_verified
 from app.core.response import paginated, success
+from app.models.order import Order
 from app.models.user import User
 from app.schemas.ai import AIDraftOut, AIDraftRequest
+from app.core.exceptions import ForbiddenError, NotFoundError
+from app.schemas.order import ApplyItemOut
 from app.schemas.task import ApplyRequest, TaskCreateRequest, TaskDetailOut, TaskListQuery, TaskOut
 from app.services.ai_service import AIService
 from app.services.order_service import OrderService
@@ -74,3 +77,38 @@ def cancel_task(
 ) -> dict:
     task = OrderService(db).cancel_task(user, task_id)
     return success(data=TaskOut.model_validate(task).model_dump())
+
+
+@router.get("/{task_id}/applies", summary="任务申请列表（仅雇主可看）")
+def list_applies(
+    task_id: int,
+    user: User = Depends(require_verified),
+    db: Session = Depends(get_db),
+) -> dict:
+    task = db.get(Task, task_id)
+    if task is None or task.deleted_at is not None:
+        raise NotFoundError("任务不存在")
+    if task.publisher_id != user.id:
+        raise ForbiddenError("仅雇主可查看申请列表")
+
+    orders = (
+        db.query(Order)
+        .filter(Order.task_id == task_id, Order.deleted_at.is_(None))
+        .order_by(Order.id.asc())
+        .all()
+    )
+    items = []
+    for order in orders:
+        taker = db.get(User, order.taker_id) if order.taker_id else None
+        items.append(
+            ApplyItemOut(
+                order_id=order.id,
+                taker_id=order.taker_id or 0,
+                taker_nickname=taker.nickname if taker else None,
+                taker_credit_score=taker.credit_score if taker else None,
+                note=order.apply_note,
+                status=order.status,
+                created_at=order.created_at,
+            ).model_dump()
+        )
+    return success(data=items)

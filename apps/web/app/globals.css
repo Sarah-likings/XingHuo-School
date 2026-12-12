@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* 移动端安全区 + 全局底色（页面统一使用 ink-100 背景、白色卡片） */
+:root {
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-ink-100 text-ink-900 antialiased;
+    font-feature-settings: 'tnum';
+  }
+
+  /* 触控目标 ≥44px（《技术要求》3.11） */
+  button,
+  a[role='button'],
+  [role='tab'] {
+    min-height: 2.75rem;
+  }
+
+  ::selection {
+    @apply bg-brand-100 text-brand-800;
+  }
+}
+
+@layer components {
+  /* 多行截断（Tailwind 3.4 自带 line-clamp，这里只兜底旧内核） */
+  .clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+
+@layer utilities {
+  .pb-safe {
+    padding-bottom: calc(0.5rem + var(--safe-bottom));
+  }
+
+  /* 隐藏滚动条但保留滚动能力（横向状态筛选条） */
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}

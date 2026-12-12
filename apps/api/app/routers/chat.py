@@ -9,11 +9,24 @@ from app.core.deps import get_current_user, require_verified
 from app.core.exceptions import ConflictError
 from app.core.response import paginated, success
 from app.core.ws import manager
+from app.models.task import Task
 from app.models.user import User
 from app.schemas.chat import MessageCreateRequest, MessageOut, SessionCreateRequest, SessionOut
 from app.services.chat_service import ChatService
 
 router = APIRouter(prefix="/chat", tags=["chat"])
+
+
+def _enrich_session(db: Session, session) -> dict:
+    """补齐展示字段：任务标题 + 双方昵称。"""
+    data = SessionOut.model_validate(session).model_dump()
+    task = db.get(Task, session.task_id)
+    employer = db.get(User, session.employer_id)
+    taker = db.get(User, session.taker_id)
+    data["task_title"] = task.title if task else None
+    data["employer_nickname"] = employer.nickname if employer else None
+    data["taker_nickname"] = taker.nickname if taker else None
+    return data
 
 
 @router.post("/sessions", status_code=201, summary="创建/获取会话")
@@ -23,13 +36,13 @@ def create_session(
     db: Session = Depends(get_db),
 ) -> dict:
     session = ChatService(db).create_session(user, data.task_id)
-    return success(data=SessionOut.model_validate(session).model_dump())
+    return success(data=_enrich_session(db, session))
 
 
 @router.get("/sessions", summary="我的会话列表")
 def list_sessions(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     sessions = ChatService(db).list_sessions(user)
-    return success(data=[SessionOut.model_validate(s).model_dump() for s in sessions])
+    return success(data=[_enrich_session(db, item) for item in sessions])
 
 
 @router.get("/sessions/{session_id}/messages", summary="消息列表")

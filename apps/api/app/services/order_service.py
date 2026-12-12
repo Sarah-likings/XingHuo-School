@@ -99,12 +99,18 @@ class OrderService:
         notify(order.taker_id, "ASSIGNED", {"order_id": order_id})
         return order
 
-    def deliver(self, user: User, order_id: int) -> Order:
-        """交付（接单者）：ASSIGNED → DELIVERED。"""
+    def deliver(self, user: User, order_id: int, note: str | None = None) -> Order:
+        """交付（接单者）：ASSIGNED → DELIVERED。`note` 记进事件 remark 供详情页展示。"""
         order = self._get_order(order_id)
         if order.taker_id != user.id:
             raise ForbiddenError("仅接单者可交付")
-        self.transition(order, OrderStatus.DELIVERED.value, user.id, delivered_at=datetime.now(UTC))
+        self.transition(
+            order,
+            OrderStatus.DELIVERED.value,
+            user.id,
+            note,
+            delivered_at=datetime.now(UTC),
+        )
         return order
 
     def accept(self, user: User, order_id: int, idem_key: str | None = None) -> Order:

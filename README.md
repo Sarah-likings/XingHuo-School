@@ -184,14 +184,14 @@
 
 ## 8. 本地运行
 
-> 脚手架随 **W3–W4** 一并提交，以下命令届时可用（当前仓库处于需求与设计收尾阶段，见[路线图](#11-路线图)）。
+> 当前仓库已包含前端、后端和 Docker Compose 配置。首次运行前请按 `.env.example` 和 `apps/web/.env.local.example` 配置本地环境变量。
 
 ```bash
 # 1. 准备环境变量
 cp .env.example .env          # 填入数据库、Redis、对象存储、JWT 密钥
 
 # 2. 一键起全栈（前端 + 后端 + 数据库 + 缓存 + 对象存储）
-docker compose up -d
+docker compose -f deploy/docker-compose.yml up -d --build
 
 # 3. 初始化数据库
 docker compose exec api alembic upgrade head
@@ -201,17 +201,19 @@ docker compose exec api alembic upgrade head
 | --- | --- |
 | 学生端 / 管理端 | http://localhost:3000 |
 | 后端 API 文档（Swagger） | http://localhost:8000/docs |
-| 对象存储控制台 | http://localhost:9001 |
+| 对象存储控制台 | 以 `deploy/docker-compose.yml` 配置为准 |
 
 不依赖 Docker 的本地开发：
 
 ```bash
 # 后端
-cd apps/api && pip install -r requirements.txt
-uvicorn app.main:app --reload
+cd apps/api
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
 
 # 前端
-cd apps/web && pnpm install
+cd apps/web
+pnpm install
 pnpm dev
 ```
 

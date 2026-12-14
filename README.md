@@ -91,14 +91,14 @@
 | 层 | 职责 | 关键约束 |
 | --- | --- | --- |
 | 终端层 | 学生端响应式 Web（一套代码适配 PC 与移动端）、管理后台、可选 Electron 桌面壳 | 不做双端并行维护 |
-| 接入层 | Nginx：TLS 终止、反向代理、静态资源 | 只有 443 对公网开放 |
+| 接入层 | 目标部署采用 Nginx；当前仓库未提供 Nginx 配置 | 生产部署前补齐反向代理与 TLS 配置 |
 | 应用层 | FastAPI 单体服务，8 个业务模块 | 单体 + 分层，不引入微服务与消息队列 |
-| 支撑层 | 统一鉴权、消息通知、文件与对象存储、定时任务、限流与幂等、审计日志 | 横切能力统一收口，业务模块不各写一套 |
-| 数据层 | PostgreSQL 16、Redis 7、S3 兼容对象存储、每日全量备份 | 数据库/缓存/对象存储均不暴露公网端口 |
+| 支撑层 | 统一鉴权、定时任务、限流与幂等、审计日志；通知目前写结构化日志 | 横切能力统一收口；通知持久化与多实例广播待补齐 |
+| 数据层 | 当前 Compose 提供 PostgreSQL 16 与 Redis 7；文件存储可配置本地目录或外部 S3 | 对象存储服务、备份任务和生产隔离尚未纳入 Compose |
 
-**为什么是单体**：三人九周的项目，任何一次分布式排障都会吃掉一整周。一份 `docker-compose.yml` 起全部服务，是这个规模下最合理的选择。
+**为什么是单体**：三人九周的项目，任何一次分布式排障都会吃掉一整周。目标是以单体服务降低部署与维护成本。当前 `deploy/docker-compose.yml` 只启动数据库和缓存，前后端需在本地分别启动。
 
-部署形态（[大图](docs/images/deploy-topology.png)）：
+目标部署形态（[大图](docs/images/deploy-topology.png)；图中包含尚未随 Compose 提供的生产组件）：
 
 ![部署拓扑](docs/images/deploy-topology.png)
 
@@ -113,8 +113,8 @@
 | 实时通信 | WebSocket（FastAPI 原生） | —— | 私聊与消息推送必需 | 轮询延迟高、服务器压力大 |
 | AI | 规则 + 轻量分类模型，预留大模型接口 | —— | 不依赖付费 API 也能演示 | 直接用大模型：成本与网络不可控 |
 | 存储 | S3 兼容对象存储（MinIO / 云厂商） | —— | 学生证影像与凭证图片，签名链接访问 | 本地磁盘无法水平扩展 |
-| 部署 | Docker Compose + Nginx，单机 4C8G | 24.x | 一条命令起全栈，一人可运维 | K8s 对三人项目是过度设计 |
-| 测试 | pytest / httpx / Playwright / JMeter | 最新稳定版 | 单元、接口、端到端、性能四层 | —— |
+| 部署 | Docker Compose 数据层；前后端本地启动 | PostgreSQL 16 / Redis 7 | 本地开发可复现；生产形态仍需补齐 | 当前 Compose 不含 API、Web、Nginx、MinIO |
+| 测试 | pytest / httpx / TypeScript / ESLint | 依赖文件约束 | CI 覆盖后端、并发门禁和前端构建检查 | Playwright / JMeter 专项尚未配置 |
 
 > 版本在项目启动时冻结，中途不升级大版本。
 
@@ -184,38 +184,44 @@
 
 ## 8. 本地运行
 
-> 当前仓库已包含前端、后端和 Docker Compose 配置。首次运行前请按 `.env.example` 和 `apps/web/.env.local.example` 配置本地环境变量。
+当前 Compose 只提供 PostgreSQL 和 Redis。前端与后端在宿主机运行；首次启动需要 Docker Desktop、Python 3.12、Node.js 20 以上和 pnpm 9。
 
-```bash
-# 1. 准备环境变量
-cp .env.example .env          # 填入数据库、Redis、对象存储、JWT 密钥
+在仓库根目录启动数据层：
 
-# 2. 一键起全栈（前端 + 后端 + 数据库 + 缓存 + 对象存储）
-docker compose -f deploy/docker-compose.yml up -d --build
+```powershell
+docker compose -f deploy/docker-compose.yml up -d
+docker compose -f deploy/docker-compose.yml ps
+```
 
-# 3. 初始化数据库
-docker compose exec api alembic upgrade head
+在第一个 PowerShell 窗口启动后端：
+
+```powershell
+cd apps/api
+$env:POSTGRES_HOST = "127.0.0.1"
+$env:REDIS_URL = "redis://127.0.0.1:6379/0"
+$env:S3_LOCAL_DIR = (Join-Path $env:TEMP "xinghuo-uploads")
+New-Item -ItemType Directory -Force $env:S3_LOCAL_DIR | Out-Null
+python -m pip install -r requirements.txt
+alembic upgrade head
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+在第二个 PowerShell 窗口启动前端：
+
+```powershell
+cd apps/web
+Copy-Item .env.local.example .env.local
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
 | 服务 | 地址 |
 | --- | --- |
 | 学生端 / 管理端 | http://localhost:3000 |
 | 后端 API 文档（Swagger） | http://localhost:8000/docs |
-| 对象存储控制台 | 以 `deploy/docker-compose.yml` 配置为准 |
+| PostgreSQL / Redis | localhost:5432 / localhost:6379 |
 
-不依赖 Docker 的本地开发：
-
-```bash
-# 后端
-cd apps/api
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
-
-# 前端
-cd apps/web
-pnpm install
-pnpm dev
-```
+本地文件存储使用 `S3_BACKEND=local`。运行 API 的 Windows 用户必须将 `S3_LOCAL_DIR` 设为可写目录；如果改用 S3，需要自行配置可访问的外部服务和凭据。Compose 不会启动前后端或对象存储。
 
 ## 9. 目录结构
 
@@ -242,7 +248,7 @@ XingHuo-School/
 ├── docs/
 │   ├── images/              # 架构图、状态机图、部署拓扑
 │   └── 技术要求.md           # 前后端技术规范（必读）
-├── deploy/                  # docker-compose、Nginx 配置
+├── deploy/                  # PostgreSQL / Redis Docker Compose 数据层配置
 ├── .env.example
 └── README.md
 ```
@@ -259,16 +265,16 @@ fix(wallet): 修复退款时未写 REFUND 流水
 docs(readme): 补充前后端技术要求
 ```
 
-**PR 检查单**：接口有 OpenAPI 变更说明 / 状态机迁移只走 `transition()` / 金额未用浮点 / 有测试 / lint 通过 / 无敏感信息硬编码。
+**PR 检查单**：接口有 OpenAPI 变更说明 / 状态机迁移只走 `transition()` / 金额未用浮点 / 有测试 / lint 通过 / 无敏感信息硬编码。GitHub Actions 会运行后端测试、50 并发抢单、Alembic schema 检查，以及前端类型、lint 和生产构建。
 
 **硬门禁**（不通过即停，宁可推迟后续功能也不带缺陷进入下一周）：
 
 | 门禁 | 内容 |
 | --- | --- |
 | G1 | 状态机与数据模型评审通过 |
-| G2 | 本地 30 分钟内一键起全栈 |
-| G4 | 50 并发抢单，仅 1 单成功 |
-| G5 | 5 条 E2E 主链路全绿 |
+| G2 | 数据层与前后端按第 8 节步骤启动；当前未提供一键全栈 Compose |
+| G4 | 50 并发抢单，仅 1 单成功（CI 自动运行） |
+| G5 | 关键业务 API 链路通过集成测试；浏览器 E2E 尚未配置 |
 | G7 | P0/P1 缺陷清零 |
 
 ## 11. 路线图

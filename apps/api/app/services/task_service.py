@@ -25,7 +25,7 @@ class TaskService:
 
     def create(self, user: User, data: TaskCreateRequest, idem_key: str | None) -> Task:
         """发布任务：幂等 + 时限校验 + 违规词 + 判重 + 建 task + 审计。"""
-        if idem_key and not try_acquire(idem_key):
+        if idem_key and not try_acquire(f"publish_task:{user.id}:{idem_key}"):
             raise DuplicateError("重复提交，请勿重复操作")
 
         deadline = data.deadline

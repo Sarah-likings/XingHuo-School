@@ -1,5 +1,6 @@
 """订单接口测试：选定冻结、交付、验收。"""
 
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from fastapi.testclient import TestClient
@@ -83,6 +84,8 @@ def test_assign_success(client: TestClient, db_session: Session) -> None:
     resp = client.post(f"/api/orders/{apply.id}/assign", cookies=cookies)
     assert resp.status_code == 200
     assert resp.json()["data"]["status"] == "ASSIGNED"
+    db_session.refresh(task)
+    assert task.status == "ASSIGNED"
 
     # 雇主钱包：available 100→80，frozen 0→20
     wallet = _get_wallet(db_session, employer.id)
@@ -172,6 +175,55 @@ def test_accept_success(client: TestClient, db_session: Session) -> None:
         select(FundFlow).where(FundFlow.order_id == apply.id, FundFlow.type == "SETTLE")
     )
     assert settle is not None
+
+
+def test_full_task_order_and_wallet_lifecycle(client: TestClient, db_session: Session) -> None:
+    """从任务发布到验收结算，验证跨路由业务链路和双方钱包余额。"""
+    employer = _create_user(db_session, "13800138000", balance="100.00")
+    taker = _create_user(db_session, "13900139000", balance="0.00")
+    employer_cookies = _login(client, "13800138000")
+    taker_cookies = _login(client, "13900139000")
+
+    published = client.post(
+        "/api/tasks",
+        json={
+            "category": "EXPRESS",
+            "title": "帮忙取快递",
+            "description": "帮我在学校快递点取一个快递，谢谢",
+            "reward": "20.00",
+            "place": "东门快递点",
+            "deadline": (datetime.now(UTC) + timedelta(days=7)).isoformat(),
+        },
+        cookies=employer_cookies,
+    )
+    assert published.status_code == 201
+    published = published.json()
+    assert published["code"] == "OK"
+    task_id = published["data"]["id"]
+
+    applied = client.post(f"/api/tasks/{task_id}/apply", json={}, cookies=taker_cookies)
+    assert applied.status_code == 201
+    order_id = applied.json()["data"]["order_id"]
+
+    assigned = client.post(f"/api/orders/{order_id}/assign", cookies=employer_cookies)
+    assert assigned.status_code == 200
+    assert assigned.json()["data"]["status"] == "ASSIGNED"
+
+    delivered = client.post(f"/api/orders/{order_id}/deliver", cookies=taker_cookies)
+    assert delivered.status_code == 200
+    assert delivered.json()["data"]["status"] == "DELIVERED"
+
+    accepted = client.post(f"/api/orders/{order_id}/accept", cookies=employer_cookies)
+    assert accepted.status_code == 200
+    assert accepted.json()["data"]["status"] == "COMPLETED"
+
+    employer_wallet = _get_wallet(db_session, employer.id)
+    taker_wallet = _get_wallet(db_session, taker.id)
+    assert employer_wallet is not None and taker_wallet is not None
+    assert employer_wallet.available == Decimal("80.00")
+    assert employer_wallet.frozen == Decimal("0.00")
+    assert taker_wallet.available == Decimal("20.00")
+    assert taker_wallet.total_income == Decimal("20.00")
 
 
 def test_accept_not_employer(client: TestClient, db_session: Session) -> None:
@@ -362,6 +414,8 @@ def test_reopen(client: TestClient, db_session: Session) -> None:
     resp = client.post(f"/api/orders/{apply.id}/reopen", cookies=employer_cookies)
     assert resp.status_code == 200
     assert resp.json()["data"]["status"] == "OPEN"
+    db_session.refresh(task)
+    assert task.status == "OPEN"
 
     employer_wallet = _get_wallet(db_session, employer.id)
     assert employer_wallet is not None

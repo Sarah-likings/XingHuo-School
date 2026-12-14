@@ -1,6 +1,6 @@
 """私聊消息模型。"""
 
-from sqlalchemy import ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -19,3 +19,4 @@ class Message(Base, TimestampMixin, SoftDeleteMixin):
     type: Mapped[str] = mapped_column(String(16), nullable=False, default="text")
     content: Mapped[str | None] = mapped_column(Text, nullable=True)
     image_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    read_flag: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

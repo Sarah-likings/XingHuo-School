@@ -96,6 +96,7 @@ class OrderService:
         self.order_repo.cancel_others(order.task_id, order.taker_id)
         order.status = OrderStatus.ASSIGNED.value
         order.reward = reward
+        task.status = TaskStatus.ASSIGNED.value
         notify(order.taker_id, "ASSIGNED", {"order_id": order_id})
         return order
 
@@ -199,6 +200,9 @@ class OrderService:
         if order.status != OrderStatus.ASSIGNED.value:
             raise ConflictError("仅已选定订单可回退")
         self.transition(order, OrderStatus.OPEN.value, user.id, "违约回退，重新开放")
+        task = self.task_repo.get(order.task_id)
+        if task is not None:
+            task.status = TaskStatus.OPEN.value
         return order
 
     def cancel_task(self, user: User, task_id: int):

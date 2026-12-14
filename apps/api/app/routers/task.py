@@ -5,11 +5,12 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import require_verified
+from app.core.exceptions import ForbiddenError, NotFoundError
 from app.core.response import paginated, success
 from app.models.order import Order
+from app.models.task import Task
 from app.models.user import User
 from app.schemas.ai import AIDraftOut, AIDraftRequest
-from app.core.exceptions import ForbiddenError, NotFoundError
 from app.schemas.order import ApplyItemOut
 from app.schemas.task import ApplyRequest, TaskCreateRequest, TaskDetailOut, TaskListQuery, TaskOut
 from app.services.ai_service import AIService

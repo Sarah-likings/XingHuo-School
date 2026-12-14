@@ -6,8 +6,8 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.core.response import paginated, success
-from app.models.user import User
 from app.models.fund_flow import FundFlow
+from app.models.user import User
 from app.schemas.wallet import FundFlowOut, WalletOut
 from app.services.wallet_service import WalletService
 

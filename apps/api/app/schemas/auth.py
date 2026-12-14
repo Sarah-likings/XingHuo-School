@@ -34,8 +34,8 @@ class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    account: str = Field(validation_alias="student_no")
-    nickname: str = Field(validation_alias="name")
+    account: str
+    nickname: str
     student_no: str | None
     name: str | None
     role: str

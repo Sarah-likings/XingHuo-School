@@ -6,8 +6,8 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.core.response import success
-from app.models.user import User
 from app.models.student_verify import StudentVerify
+from app.models.user import User
 from app.schemas.verify import VerifyOut
 from app.services.verify_service import VerifyService
 

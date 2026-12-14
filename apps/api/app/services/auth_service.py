@@ -2,6 +2,7 @@
 
 import re
 
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -51,7 +52,9 @@ class AuthService:
         if int(redis.get(lock_key) or 0) >= settings.login_max_attempts:
             raise TooManyRequestsError("登录失败次数过多，请稍后再试")
 
-        user = self.user_repo.find_one(student_no=student_no)
+        user = self.db.scalar(
+            select(User).where(or_(User.account == student_no, User.student_no == student_no))
+        )
         if (
             user is None
             or user.deleted_at is not None

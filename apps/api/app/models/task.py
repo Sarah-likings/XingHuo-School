@@ -3,7 +3,17 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, Numeric, String, Text
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    SmallInteger,
+    String,
+    Text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -22,8 +32,11 @@ class Task(Base, TimestampMixin, SoftDeleteMixin):
     title: Mapped[str] = mapped_column(String(128), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     category: Mapped[str] = mapped_column(String(32), nullable=False)
+    place: Mapped[str] = mapped_column(String(80), nullable=False, default="")
     # 金额一律 DECIMAL(10,2)，Python 侧 Decimal，禁止 float
     reward: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # open / closed（任务开放状态，区别于订单状态机）
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="OPEN")
+    apply_count: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
+    ai_draft: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

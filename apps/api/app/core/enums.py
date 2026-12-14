@@ -30,16 +30,19 @@ class TaskStatus(StrEnum):
     """任务在任务大厅的开放状态（区别于订单状态机）。"""
 
     OPEN = "OPEN"  # 待接单（大厅可见）
-    CLOSED = "CLOSED"  # 已关闭（已选定接单人 / 已取消）
+    ASSIGNED = "ASSIGNED"  # 已选定接单人
+    CANCELLED = "CANCELLED"  # 已取消
 
 
 class TaskCategory(StrEnum):
     """任务分类。"""
 
     EXPRESS = "EXPRESS"  # 快递代拿
-    TUTORING = "TUTORING"  # 课程辅导
-    TECH = "TECH"  # 电脑维修
-    LIFE = "LIFE"  # 生活互助
+    TUTOR = "TUTOR"  # 课程辅导
+    REPAIR = "REPAIR"  # 电脑维修
+    PRINT = "PRINT"  # 资料打印
+    ERRAND = "ERRAND"  # 跑腿代办
+    OTHER = "OTHER"  # 其他
 
 
 class VerifyStatus(StrEnum):
@@ -57,6 +60,7 @@ class FundFlowType(StrEnum):
     FREEZE = "FREEZE"  # 担保冻结
     SETTLE = "SETTLE"  # 验收打款
     REFUND = "REFUND"  # 退款
+    CLEAR = "CLEAR"  # 清算扣减
 
 
 class MessageType(StrEnum):
@@ -70,7 +74,8 @@ class ReportStatus(StrEnum):
     """举报 / 申诉处理状态。"""
 
     PENDING = "PENDING"  # 待处理
-    RESOLVED = "RESOLVED"  # 已处理
+    DECIDED = "DECIDED"  # 举报成立
+    REJECTED = "REJECTED"  # 举报驳回
 
 
 class PostAuditStatus(StrEnum):

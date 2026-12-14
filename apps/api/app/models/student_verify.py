@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, SmallInteger, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -11,12 +11,16 @@ from app.models.base import SoftDeleteMixin, TimestampMixin
 
 class StudentVerify(Base, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "student_verify"
+    __table_args__ = (
+        CheckConstraint("submit_count >= 1 AND submit_count <= 3", name="ck_sv_submit_count"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     # 一个用户只有一条认证记录
     user_id: Mapped[int] = mapped_column(ForeignKey("user.id"), unique=True, nullable=False)
     # pending / approved / rejected
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="PENDING", index=True)
+    submit_count: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=1)
     student_no: Mapped[str] = mapped_column(String(32), nullable=False)
     name: Mapped[str] = mapped_column(String(64), nullable=False)
     college: Mapped[str | None] = mapped_column(String(64), nullable=True)

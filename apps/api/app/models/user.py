@@ -17,6 +17,7 @@ class User(Base, TimestampMixin, SoftDeleteMixin):
         String(64), unique=True, nullable=False, default=lambda: f"user_{uuid4().hex}"
     )
     nickname: Mapped[str] = mapped_column(String(40), nullable=False, default="学生")
+    ban_reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
     # 学号唯一；对外不暴露业务含义（对外用自增 id）
     student_no: Mapped[str | None] = mapped_column(String(32), unique=True, nullable=True)
     name: Mapped[str | None] = mapped_column(String(64), nullable=True)

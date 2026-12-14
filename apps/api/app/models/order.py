@@ -11,6 +11,7 @@ from sqlalchemy import (
     Integer,
     Numeric,
     String,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -31,16 +32,26 @@ class Order(Base, TimestampMixin, SoftDeleteMixin):
         ),
         # 高频查询：接单人按状态筛单
         Index("ix_order_taker_status", "taker_id", "status"),
+        # 允许保留多个 OPEN 申请，但同一任务只允许一笔已成交订单
+        Index(
+            "uq_order_task_traded",
+            "task_id",
+            unique=True,
+            postgresql_where=text("status != 'OPEN'"),
+            sqlite_where=text("status != 'OPEN'"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    # 一个任务只有一个订单（UNIQUE 兜底，防双主）
-    task_id: Mapped[int] = mapped_column(ForeignKey("task.id"), unique=True, nullable=False)
+    # 一个任务可有多个 OPEN 申请，但只允许一个已成交订单
+    task_id: Mapped[int] = mapped_column(ForeignKey("task.id"), nullable=False)
     employer_id: Mapped[int] = mapped_column(ForeignKey("user.id"), nullable=False, index=True)
     taker_id: Mapped[int | None] = mapped_column(ForeignKey("user.id"), nullable=True)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default=OrderStatus.OPEN.value)
     # 悬赏金额快照
-    reward: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    reward: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
+    apply_note: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    idem_key: Mapped[str | None] = mapped_column(String(40), nullable=True)
     assigned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

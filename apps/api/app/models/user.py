@@ -1,5 +1,7 @@
 """用户主体模型。"""
 
+from uuid import uuid4
+
 from sqlalchemy import Boolean, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -11,9 +13,13 @@ class User(Base, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "user"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    account: Mapped[str] = mapped_column(
+        String(64), unique=True, nullable=False, default=lambda: f"user_{uuid4().hex}"
+    )
+    nickname: Mapped[str] = mapped_column(String(40), nullable=False, default="学生")
     # 学号唯一；对外不暴露业务含义（对外用自增 id）
-    student_no: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
-    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    student_no: Mapped[str | None] = mapped_column(String(32), unique=True, nullable=True)
+    name: Mapped[str | None] = mapped_column(String(64), nullable=True)
     password_hash: Mapped[str] = mapped_column(String(128), nullable=False)
     # student / admin（管理员不可参与交易）
     role: Mapped[str] = mapped_column(String(16), nullable=False, default="student")

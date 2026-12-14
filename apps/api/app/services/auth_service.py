@@ -30,6 +30,8 @@ class AuthService:
         if self.user_repo.find_one(student_no=student_no):
             raise DuplicateError("该学号已注册")
         user = User(
+            account=student_no,
+            nickname=name,
             student_no=student_no,
             name=name,
             password_hash=hash_password(password),

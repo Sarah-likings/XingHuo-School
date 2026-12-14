@@ -18,11 +18,19 @@ export interface LoginResult {
 
 /** 注册即登录（后端 register 会直接下发 Cookie） */
 export function register(payload: RegisterPayload): Promise<LoginResult> {
-  return api.post<LoginResult>('/auth/register', payload);
+  return api
+    .post<User>('/auth/register', {
+      student_no: payload.account,
+      name: payload.nickname,
+      password: payload.password,
+    })
+    .then((user) => ({ user }));
 }
 
 export function login(payload: LoginPayload): Promise<LoginResult> {
-  return api.post<LoginResult>('/auth/login', payload);
+  return api
+    .post<User>('/auth/login', { student_no: payload.account, password: payload.password })
+    .then((user) => ({ user }));
 }
 
 /** 当前登录用户（Cookie 失效时抛 401，由 fetcher 统一跳登录） */

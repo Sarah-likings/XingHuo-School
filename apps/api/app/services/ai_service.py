@@ -16,10 +16,9 @@ logger = logging.getLogger("app.ai")
 # 分类关键词映射（规则引擎）
 _CATEGORY_WORDS = {
     TaskCategory.EXPRESS.value: ("快递", "取件", "取快递", "代拿", "代取"),
-    TaskCategory.TUTOR.value: ("辅导", "高数", "讲题", "补课", "答疑"),
-    TaskCategory.REPAIR.value: ("修电脑", "重装", "维修", "装系统"),
-    TaskCategory.PRINT.value: ("打印", "资料", "复印"),
-    TaskCategory.ERRAND.value: ("跑腿", "代买", "代购", "帮买"),
+    TaskCategory.TUTORING.value: ("辅导", "高数", "讲题", "补课", "答疑"),
+    TaskCategory.TECH.value: ("修电脑", "重装", "维修", "装系统"),
+    TaskCategory.LIFE.value: ("打印", "资料", "复印", "跑腿", "代买", "代购", "帮买"),
 }
 
 _REWARD_RE = re.compile(r"(\d+(?:\.\d+)?)\s*[块元]")
@@ -90,7 +89,7 @@ class AIService:
         for category, words in _CATEGORY_WORDS.items():
             if any(word in text for word in words):
                 return TaskCategory(category)
-        return TaskCategory.OTHER
+        return TaskCategory.LIFE
 
     @staticmethod
     def _parse_reward(text: str) -> Decimal | None:

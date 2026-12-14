@@ -16,14 +16,23 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 @router.post("/register", status_code=201, summary="注册")
-def register(data: RegisterRequest, db: Session = Depends(get_db)) -> dict:
-    user = AuthService(db).register(data.account, data.password, data.nickname)
+def register(data: RegisterRequest, response: Response, db: Session = Depends(get_db)) -> dict:
+    user = AuthService(db).register(data.student_no, data.name, data.password)
+    token = create_access_token(user.id, user.role, user.verified)
+    response.set_cookie(
+        key="access_token",
+        value=token,
+        httponly=True,
+        secure=settings.app_env == "production",
+        samesite="lax",
+        max_age=settings.jwt_expire_minutes * 60,
+    )
     return success(data=UserOut.model_validate(user).model_dump())
 
 
 @router.post("/login", summary="登录（签发 JWT httpOnly Cookie）")
 def login(data: LoginRequest, response: Response, db: Session = Depends(get_db)) -> dict:
-    user = AuthService(db).login(data.account, data.password)
+    user = AuthService(db).login(data.student_no, data.password)
     token = create_access_token(user.id, user.role, user.verified)
     response.set_cookie(
         key="access_token",

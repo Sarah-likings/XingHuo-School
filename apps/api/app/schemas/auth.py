@@ -2,15 +2,17 @@
 
 import re
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 
 # 密码需同时包含字母与数字（长度由 Field 约束）
 _PASSWORD_RE = re.compile(r"^(?=.*[A-Za-z])(?=.*\d).+$")
 
 
 class RegisterRequest(BaseModel):
-    student_no: str = Field(min_length=1, max_length=32)
-    name: str = Field(min_length=1, max_length=64)
+    student_no: str = Field(
+        min_length=1, max_length=32, validation_alias=AliasChoices("student_no", "account")
+    )
+    name: str = Field(min_length=1, max_length=64, validation_alias=AliasChoices("name", "nickname"))
     password: str = Field(min_length=8, max_length=64)
 
     @field_validator("password")
@@ -22,7 +24,9 @@ class RegisterRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    student_no: str = Field(min_length=1, max_length=32)
+    student_no: str = Field(
+        min_length=1, max_length=32, validation_alias=AliasChoices("student_no", "account")
+    )
     password: str = Field(min_length=1, max_length=64)
 
 
@@ -30,8 +34,10 @@ class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    student_no: str
-    name: str
+    account: str = Field(validation_alias="student_no")
+    nickname: str = Field(validation_alias="name")
+    student_no: str | None
+    name: str | None
     role: str
     verified: bool
     college: str | None

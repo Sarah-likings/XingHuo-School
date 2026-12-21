@@ -6,9 +6,9 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.core.enums import FundFlowType
 from app.core.exceptions import InsufficientBalanceError
+from app.core.readonly import set_readonly
 from app.models.fund_flow import FundFlow
 from app.models.order import Order
 from app.models.wallet import Wallet
@@ -16,10 +16,6 @@ from app.repositories.fund_flow_repository import FundFlowRepository
 from app.repositories.wallet_repository import WalletRepository
 
 logger = logging.getLogger("app.wallet")
-
-
-def is_readonly() -> bool:
-    return settings.readonly_mode
 
 
 class WalletService:
@@ -86,7 +82,7 @@ class WalletService:
         net = recharge - clear
         diff = available_sum + frozen_sum - net
         if diff != 0:
-            settings.readonly_mode = True
+            set_readonly(True)
             logger.error(
                 "对账不平: available=%s frozen=%s net=%s diff=%s",
                 available_sum,
@@ -101,7 +97,7 @@ class WalletService:
                 "frozen": str(frozen_sum),
                 "net": str(net),
             }
-        settings.readonly_mode = False
+        set_readonly(False)
         return {
             "status": "OK",
             "diff": "0.00",

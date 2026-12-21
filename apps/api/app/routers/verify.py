@@ -1,6 +1,7 @@
 """实名认证路由：上传学生证发起认证。"""
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -44,5 +45,5 @@ def my_verify(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    record = db.query(StudentVerify).filter(StudentVerify.user_id == user.id).first()
+    record = db.scalar(select(StudentVerify).where(StudentVerify.user_id == user.id))
     return success(data=VerifyOut.model_validate(record).model_dump() if record else None)

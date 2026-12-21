@@ -1,6 +1,7 @@
 """后台管理路由：认证审核、申诉裁决、生活帖审核、举报处理。"""
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -104,14 +105,15 @@ def list_verifies(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> dict:
-    base = db.query(StudentVerify).filter(StudentVerify.deleted_at.is_(None))
+    stmt = select(StudentVerify).where(StudentVerify.deleted_at.is_(None))
     if status != "ALL":
-        base = base.filter(StudentVerify.status == status)
-    total = base.count()
-    rows = (
-        base.order_by(StudentVerify.id.desc())
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-        .all()
+        stmt = stmt.where(StudentVerify.status == status)
+    total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    rows = list(
+        db.scalars(
+            stmt.order_by(StudentVerify.id.desc()).offset((page - 1) * page_size).limit(page_size)
+        )
     )
-    return paginated([VerifyOut.model_validate(r).model_dump() for r in rows], page, page_size, total)
+    return paginated(
+        [VerifyOut.model_validate(r).model_dump() for r in rows], page, page_size, total
+    )

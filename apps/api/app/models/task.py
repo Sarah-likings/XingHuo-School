@@ -36,7 +36,7 @@ class Task(Base, TimestampMixin, SoftDeleteMixin):
     # 金额一律 DECIMAL(10,2)，Python 侧 Decimal，禁止 float
     reward: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    # open / closed（任务开放状态，区别于订单状态机）
+    # open / assigned / cancelled（任务层面的粗状态，区别于订单状态机）
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="OPEN")
     apply_count: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
     ai_draft: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

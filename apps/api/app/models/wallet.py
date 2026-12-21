@@ -12,8 +12,9 @@ from app.models.base import SoftDeleteMixin, TimestampMixin
 class Wallet(Base, TimestampMixin, SoftDeleteMixin):
     __tablename__ = "wallet"
     __table_args__ = (
-        # 可用余额非负：CHECK + 条件更新双重保证
+        # 非负约束：CHECK + 条件更新双重保证
         CheckConstraint("available >= 0", name="ck_wallet_available_nonneg"),
+        CheckConstraint("frozen >= 0", name="ck_wallet_frozen_nonneg"),
         CheckConstraint("total_income >= 0", name="ck_wallet_income_nonneg"),
     )
 

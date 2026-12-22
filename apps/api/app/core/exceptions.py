@@ -75,3 +75,8 @@ class ValidationFailedError(AppError):
 class TooManyRequestsError(AppError):
     def __init__(self, msg: str = "请求过于频繁，请稍后再试") -> None:
         super().__init__(ErrorCode.TOO_MANY_REQUESTS, msg, 429)
+
+
+class ServiceUnavailableError(AppError):
+    def __init__(self, msg: str = "系统维护中，请稍后再试") -> None:
+        super().__init__(ErrorCode.SERVICE_UNAVAILABLE, msg, 503)

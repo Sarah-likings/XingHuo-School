@@ -150,9 +150,7 @@ def list_my_orders(
         my_role = (
             "employer"
             if order.employer_id == user.id
-            else "taker"
-            if order.taker_id == user.id
-            else "other"
+            else "taker" if order.taker_id == user.id else "other"
         )
         other_id = order.taker_id if order.employer_id == user.id else order.employer_id
         other = db.get(User, other_id) if other_id else None

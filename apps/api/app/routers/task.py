@@ -1,6 +1,7 @@
 """任务路由：发布、大厅列表、详情、申请接单。"""
 
 from fastapi import APIRouter, Depends, Header
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -92,11 +93,12 @@ def list_applies(
     if task.publisher_id != user.id:
         raise ForbiddenError("仅雇主可查看申请列表")
 
-    orders = (
-        db.query(Order)
-        .filter(Order.task_id == task_id, Order.deleted_at.is_(None))
-        .order_by(Order.id.asc())
-        .all()
+    orders = list(
+        db.scalars(
+            select(Order)
+            .where(Order.task_id == task_id, Order.deleted_at.is_(None))
+            .order_by(Order.id.asc())
+        )
     )
     items = []
     for order in orders:

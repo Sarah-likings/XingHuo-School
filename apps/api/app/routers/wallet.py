@@ -1,6 +1,7 @@
 """钱包路由：余额查询。"""
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -27,9 +28,13 @@ def list_flows(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    base = db.query(FundFlow).filter(FundFlow.user_id == user.id)
-    total = base.count()
-    rows = (
-        base.order_by(FundFlow.id.desc()).offset((page - 1) * page_size).limit(page_size).all()
+    stmt = select(FundFlow).where(FundFlow.user_id == user.id)
+    total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    rows = list(
+        db.scalars(
+            stmt.order_by(FundFlow.id.desc()).offset((page - 1) * page_size).limit(page_size)
+        )
     )
-    return paginated([FundFlowOut.model_validate(r).model_dump() for r in rows], page, page_size, total)
+    return paginated(
+        [FundFlowOut.model_validate(r).model_dump() for r in rows], page, page_size, total
+    )

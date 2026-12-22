@@ -3,10 +3,10 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import get_current_user, require_verified
-from app.core.exceptions import ConflictError
+from app.core.exceptions import ServiceUnavailableError
+from app.core.readonly import is_readonly
 from app.core.response import paginated, success
 from app.core.ws import manager
 from app.models.task import Task
@@ -66,8 +66,8 @@ async def send_message(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    if settings.readonly_mode:
-        raise ConflictError("系统对账异常，当前处于只读模式")
+    if is_readonly():
+        raise ServiceUnavailableError("系统对账异常，当前处于只读模式")
     # 先落库（同步 service），再推送（推送失败不影响落库）
     msg, _session = ChatService(db).send_message(user, session_id, data.content)
     payload = MessageOut.model_validate(msg).model_dump()

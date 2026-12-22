@@ -12,7 +12,9 @@ class RegisterRequest(BaseModel):
     student_no: str = Field(
         min_length=1, max_length=32, validation_alias=AliasChoices("student_no", "account")
     )
-    name: str = Field(min_length=1, max_length=64, validation_alias=AliasChoices("name", "nickname"))
+    name: str = Field(
+        min_length=1, max_length=64, validation_alias=AliasChoices("name", "nickname")
+    )
     password: str = Field(min_length=8, max_length=64)
 
     @field_validator("password")
